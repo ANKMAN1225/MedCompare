@@ -6,7 +6,6 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen.svg)](#testing--evaluation)
 
 </div>
 
@@ -65,8 +64,6 @@ Add your `GEMINI_API_KEY` in `.env` (and `PGVECTOR_*` credentials if connecting 
 ```bash
 python scripts/run_api.py
 ```
-- **Web UI:** http://localhost:8000
-- **API Docs (Swagger):** http://localhost:8000/docs
 
 ---
 
