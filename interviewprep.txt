@@ -1,0 +1,210 @@
+MEDCOMPARE-AI — COMPLETE PROJECT AND INTERVIEW PREPARATION
+===========================================================
+
+1. ONE-SENTENCE DESCRIPTION
+---------------------------
+MedCompare-AI is an educational medication-information system that turns official US FDA drug-label text into understandable, source-grounded explanations, side-by-side comparisons, and interaction summaries. It uses retrieval-augmented generation (RAG), biomedical NLP, a local vector index, and a knowledge graph; it is deliberately not a diagnosis, prescribing, or treatment-recommendation system.
+
+2. THE PROBLEM IT SOLVES
+------------------------
+Medication labels are authoritative but difficult for most patients to read. A person may want to know what a medicine is for, how two options differ, or whether a medicine has known interactions. Searching the web often returns unverified anecdotes or fragments of information. Even established consumer sites commonly present medicines separately rather than explaining differences using the source material for the selected product.
+
+MedCompare-AI addresses the information and comprehension gap. It retrieves passages from official structured labels, gives those passages to an LLM as the only evidence it may use, and asks the model to translate the evidence into plain language. The objective is to help a person prepare better questions for a clinician or pharmacist, not to choose a medicine for them.
+
+Important safety boundary: a system such as this cannot account for a person's diagnoses, age, allergies, pregnancy status, laboratory results, or current medicines. It must therefore never say a drug is "better" or tell a user to start, stop, or change treatment. The product includes a healthcare-professional disclaimer and instructs the model to acknowledge missing evidence rather than guess.
+
+3. WHAT HAS ACTUALLY BEEN BUILT
+--------------------------------
+The repository contains a working US-focused MVP, rather than only a proposal.
+
+Data and processing completed
+* OpenFDA ingestion: the project downloaded 5,000 US drug-label records from OpenFDA in 50 pages. The ingestion log records an available corpus size of 87,477 at the time of collection, so 5,000 is a deliberate MVP subset, not the entire FDA corpus.
+* Cleaning and sectioning: all 5,000 records were cleaned and preserved. Relevant label fields such as indications, dosage, adverse reactions, warnings, interactions, and contraindications are normalized into section-aware records.
+* Chunking: the cleaned labels were split into 138,600 text chunks. Chunk metadata includes the product/document identity, region, brand name, generic name, source section, chunk index, and character length. Section-aware chunks make later retrieval traceable and allow a user to ask specifically about warnings or interactions.
+* Biomedical NLP: every chunk was processed by a spaCy/SciSpaCy-style biomedical NER pipeline. The pipeline extracts entity spans and applies rule-based relation extraction in interaction-, warning-, and contraindication-related sections. The enriched per-chunk extraction output is saved in extracted_relations.jsonl.
+* Knowledge graph: relation extraction results were loaded into a NetworkX directed multigraph. The persisted artifact contains 13,826 nodes and 76,722 edges, exported both as JSON and GraphML. A multigraph is useful because the same two entities can have more than one relationship or supporting evidence passage.
+* Vector retrieval: label chunks were embedded and persisted in a local JSON vector index. At query time, cosine similarity ranks chunks, with metadata filters that constrain retrieval to the resolved brand or generic name and, when requested, to a label section.
+* Application layer: a FastAPI server initializes the resolver, vector index, embedding model, graph, and RAG engine at startup. It also serves a small static browser interface from the same service.
+* Evaluation artifacts: the project contains a 25-case hand-labelled US retrieval benchmark and a manual claim-level faithfulness evaluation with three generated-answer cases and five claims.
+
+Implemented user-facing API capabilities
+1. POST /api/v1/explain
+   Input: a drug name and optionally a label section.
+   Flow: resolve name -> retrieve up to five matching FDA label chunks -> generate a plain-language explanation -> return the explanation plus the exact source chunks and similarity scores.
+
+2. POST /api/v1/compare
+   Input: two drug names.
+   Flow: resolve both names -> retrieve up to eight product-scoped chunks per drug -> generate a neutral comparison -> return separate source sets for both medicines. The retrieval logic can fall back from a brand/formulation name to its generic name and then to the first word of a product name, which helps cases such as a branded formulation whose exact text has no chunks.
+
+3. POST /api/v1/interactions
+   Input: one drug for all graph relationships, or two drugs for a direct relationship check.
+   Flow: query the interaction graph -> optionally find the shortest undirected graph path between a pair -> ask the LLM to summarize only the returned graph evidence -> return both the readable answer and raw relation data.
+
+4. GET /api/v1/health
+   Reports service health, whether a Gemini key is configured, and loaded vector/graph counts. This is useful for deployment checks without generating medical content.
+
+4. HOW THE SYSTEM WORKS END TO END
+-----------------------------------
+
+Offline build pipeline
+
+OpenFDA label API
+    -> paginated JSONL ingestion
+    -> text cleaning and section normalization
+    -> section-aware chunks with metadata
+    -> (a) vector embeddings/index for semantic retrieval
+       (b) biomedical entity/relation extraction
+    -> NetworkX interaction graph
+    -> persisted artifacts used by the API
+
+Online explain request
+
+User enters a brand or generic name
+    -> DrugResolver uses fuzzy matching against the local product catalog
+    -> RAG engine builds an information query and embeds it
+    -> LocalVectorStore searches by cosine similarity, filtered to the matching product/generic and optional section
+    -> retrieved FDA excerpts are formatted as the LLM's context
+    -> Gemini produces a structured, plain-language answer
+    -> API returns both answer and source excerpts for auditability
+
+Why this is RAG rather than a chatbot: the language model is not supposed to answer from general training knowledge. The application retrieves relevant label excerpts first and gives the model an explicit evidence boundary: use only those excerpts, state when evidence is missing, and do not make recommendations. Retrieval makes answers more current with the indexed labels and lets the API expose the source passages behind an answer.
+
+Why there are two retrieval filters: semantic similarity alone can return a highly similar warning from the wrong product. The resolver identifies the intended product first; then vector search is restricted by brand or generic name. If a section such as "drug_interactions" is requested, that section is also used as a filter before falling back to all sections for the same product. This is a practical precision control.
+
+5. KEY COMPONENTS AND THE REASON FOR EACH
+------------------------------------------
+
+OpenFDA ingestion (src/medcompare/ingestion/openfda.py)
+The ingestor requests labels page by page, keeps selected fields required downstream, handles rate limiting/retries through a shared HTTP client, writes JSONL incrementally, and emits an ingestion log. JSONL permits streaming large records without loading the full corpus into memory and makes stages reproducible.
+
+Cleaning and chunking (src/medcompare/cleaning)
+Drug labels contain lengthy, semi-structured clinical prose. Cleaning removes markup/noise and standardizes text. Chunking keeps passages small enough for embeddings and LLM context while preserving their section and product metadata. This preserves meaning better than one large document vector and avoids mixing unrelated sections like dosage and contraindications.
+
+Embeddings and local vector store (src/medcompare/embeddings and vector_store)
+An embedding converts text into a numeric vector. Semantically related phrases have vectors closer together even when their wording differs. The implementation defaults to all-MiniLM-L6-v2 and uses normalized cosine similarity in a local persistent store. The local JSON/Numpy design is simple, inspectable, and appropriate for an MVP; a production version would move to a scalable vector database and use batched indexing.
+
+Biomedical NLP (src/medcompare/nlp)
+NER finds medically meaningful spans. Relation extraction then looks for interaction language such as "avoid," "contraindicated," or "interacts with" around extracted entities and stores the source sentence as evidence. This baseline is explainable and measurable. It is intentionally not represented as a clinically validated interaction extractor: rule patterns and a general biomedical NER model can miss context, negation, or complex relationships.
+
+Knowledge graph (src/medcompare/graph)
+The graph models entities as nodes and extracted relationships as directed edges. Edge metadata preserves relation type, source section, evidence snippet, and chunk identifier. The graph query engine can list relationships, check a direct pair in either direction, and find a shortest path. The graph complements vector search: vector search answers prose questions, while the graph supports relationship-oriented queries.
+
+Canonical drug resolution (src/medcompare/canonical)
+DrugResolver uses fuzzy string matching over brands, generics, and normalized international nonproprietary names (INNs). The synonym map bridges examples such as acetaminophen/paracetamol and US/Indian brand names such as Tylenol/Dolo/Crocin. This tackles the real naming problem before retrieval; an exact textual search for one regional name would otherwise fail to find a label using another name.
+
+RAG engine, prompts, and LLM client (src/medcompare/rag)
+The engine orchestrates retrieval and generation. The prompts define consistent formats for explain, compare, and interaction outputs and impose evidence-only rules. The LLM client uses Gemini with low temperature (0.2), retries temporary failures, and tries configured fallback models. If GEMINI_API_KEY is absent, it raises a visible HTTP 503 through the API instead of inventing an answer. This fail-closed behavior is particularly important in healthcare-adjacent software.
+
+FastAPI and frontend (src/medcompare/api)
+FastAPI provides typed request/response models, automatically generated OpenAPI documentation, a startup lifecycle that loads expensive resources once, health checks, CORS configuration for the MVP, and static-file hosting. The API responses deliberately include retrieved chunks so application users or evaluators can inspect the evidence separately from the model's prose.
+
+6. OUTPUTS PRODUCED BY THE PROJECT
+-----------------------------------
+There are two classes of output: reusable data artifacts and answers delivered to users.
+
+Reusable artifacts
+* data/raw/us/openfda_labels.jsonl — source-normalized raw label subset.
+* data/processed/us/cleaned_labels.jsonl — cleaned/sectioned label records.
+* data/processed/us/chunks.jsonl — 138,600 retrieval units with traceable metadata.
+* data/processed/us/extracted_relations.jsonl — entity and relationship extraction per chunk.
+* data/processed/us/vector_store/vector_index.json — persisted embeddings and metadata for local semantic retrieval.
+* data/processed/us/graph/knowledge_graph.json and .graphml — the 13,826-node, 76,722-edge relationship graph.
+* data/evaluation/us/results/retrieval_benchmark.json — per-case and aggregate retrieval metrics.
+* data/evaluation/us/results/faithfulness.json — manual claim-verdict evaluation results.
+
+User-visible response shape
+An explanation response returns the original user query, resolved brand and generic names, an LLM plain-language explanation, and a list of FDA chunks. Each source includes chunk ID, label section, excerpt text, and its similarity score. A comparison returns the explanation plus separately retrieved evidence for drug A and drug B. An interaction response returns a readable summary, raw graph relationships, and a graph path where applicable.
+
+The generated text is intended to contain sections such as what the medicine is, uses, side effects, warnings, interactions, and a neutral bottom line. The comparison prompt produces a table and explicitly says not to pick a winner. Actual generation requires a user-supplied Gemini API key; without it, the system correctly returns a 503 rather than pretending to have generated content.
+
+7. EVALUATION: RESULTS AND HOW TO DISCUSS THEM HONESTLY
+--------------------------------------------------------
+The project correctly separates two failure modes that are often blended together in RAG demos:
+
+1. Retrieval quality: Did the right source chunks appear in the top k results?
+2. Generation faithfulness: Given retrieved text, did the answer make only supported claims?
+
+Retrieval benchmark
+The checked-in benchmark has 25 manually labelled US cases, evaluated at k=1, 3, and 5 using product-scoped filters. Two embedding models were compared on the same corpus:
+
+* all-MiniLM-L6-v2 (384 dimensions): Precision@1 / Recall@1 = 0.40 / 0.40; Precision@3 / Recall@3 = 0.253 / 0.76; Precision@5 / Recall@5 = 0.168 / 0.84.
+* NeuML/pubmedbert-base-embeddings (768 dimensions): Precision@1 / Recall@1 = 0.32 / 0.32; Precision@3 / Recall@3 = 0.213 / 0.64; Precision@5 / Recall@5 = 0.144 / 0.72.
+
+Interpretation: on this limited benchmark, MiniLM retrieved a labelled supporting chunk in the top five for 84% of cases, outperforming the tested PubMedBERT embedding model for this particular setup. That is a useful lesson: a domain-specific model is not automatically better; use an evaluation set representative of the real query and filtering workflow. Precision falls as k grows because more results are returned, while recall rises because the system has more chances to include the relevant passage.
+
+Faithfulness benchmark
+The checked-in manual review covers three generated answer cases and five factual claims. It reports 60% supported claims, 20% unsupported claims, and 20% contradicted claims. This is not a production-quality score and should not be spun as one. It proves that the project has a claim-level measurement process and, importantly, that the current system still needs improvement before any high-stakes use.
+
+Likely next improvements supported by the results
+* Expand and stratify the evaluation set beyond 25 retrieval cases and 5 claims.
+* Improve retrieval with hybrid lexical-plus-vector ranking, better query construction, section-aware reranking, and duplicate-label handling.
+* Introduce an answer validator that checks every generated statement against cited chunk IDs before returning it.
+* Improve relation extraction with curated patterns, explicit negation detection, relation confidence, and clinical review/spot checks.
+* Add source citations into the human-facing answer rather than only the API payload, while preserving readable prose.
+* Deploy a scalable vector database, secure CORS/authentication, monitoring, versioned data artifacts, and rigorous privacy/security controls.
+
+8. US VS. INDIA: CURRENT STATUS AND ROADMAP
+--------------------------------------------
+The original design is dual-region. Its long-term intent is to use OpenFDA labels for the US and ABDM/CDCI catalog data for India, then use an INN/ATC normalization layer to bridge regional brands and generics. Example: Dolo or Crocin -> paracetamol -> acetaminophen-equivalent FDA content, with an explicit regional disclaimer.
+
+However, the current persisted data, vector index, graph, evaluation cases, and API resolver flow are US-only. The repository does contain ABDM/CDCI ingestion modules and canonicalization scaffolding, but it does not yet contain an ingested Indian catalog, India label/clinical artifacts, or region parameters in the public API schemas. In an interview, say the India capability is an architectural extension and partially scaffolded, not a finished feature. Being clear about the boundary demonstrates engineering judgment and trustworthiness.
+
+9. TECHNICAL DECISIONS AND TRADE-OFFS
+--------------------------------------
+Why local storage first? It minimizes infrastructure complexity, makes artifacts easy to inspect, and is enough for a portfolio MVP. The trade-off is poor scalability compared with Qdrant, Chroma, or a managed vector database.
+
+Why RAG plus a graph? The two retrieval modes answer different question types. Vector search retrieves semantically relevant prose for explanations and comparisons. A graph directly represents extracted relationships and supports interaction lookup and paths. Keeping the original snippet/chunk on a graph edge maintains provenance.
+
+Why prompt guardrails rather than claiming perfect safety? Prompts constrain behavior but cannot guarantee it. That is why the project also exposes evidence, measures faithfulness, fails closed without an API key, and makes the educational-only boundary explicit. A real clinical product would require stronger clinical governance, validation, monitoring, privacy controls, and regulatory review.
+
+Why benchmark two embedding models? Model names are not evidence. The retrieval evaluator embeds documents and queries separately for each candidate model and computes Precision@k and Recall@k using the same manually labelled cases. This makes model selection evidence-driven.
+
+10. INTERVIEW TALK TRACK: 90-SECOND VERSION
+--------------------------------------------
+"MedCompare-AI is a healthcare NLP and RAG project I built to make official medication-label information easier to understand without crossing into medical advice. I ingested a 5,000-label OpenFDA subset, cleaned and sectioned it, and created 138,600 metadata-tagged chunks. I indexed the chunks for semantic retrieval and ran biomedical entity and rule-based relation extraction to build a 13,826-node, 76,722-edge interaction graph.
+
+At runtime, a FastAPI service resolves a brand or generic name, retrieves only product-scoped FDA passages, and supplies them to Gemini with strict evidence-only prompts. It supports explanation, side-by-side comparison, and graph-based interaction queries. The response includes the source excerpts so the result is auditable. I explicitly prevent the system from recommending one drug over another and return an error rather than a fabricated answer if LLM credentials are missing.
+
+I also evaluated retrieval separately from answer faithfulness. On 25 labelled US cases, MiniLM achieved 0.84 Recall@5 and outperformed a tested biomedical embedding baseline. A small manual faithfulness audit found unsupported and contradicted claims, which gave me a concrete roadmap: improve retrieval, add claim validation, and expand evaluation before treating it as anything beyond an educational prototype." 
+
+11. STAR-BASED INTERVIEW EXPLANATION
+-------------------------------------
+
+S — Situation
+Patients often receive complicated official medication information but lack an easy way to understand it or compare two medicines before talking to a professional. General web searches are fragmented and can be unreliable. In addition, medication data has inconsistent product names: brands, generics, and regional terms may refer to the same active ingredient. I chose this as a healthcare NLP portfolio problem because it required real data engineering, information retrieval, NLP, API design, safety thinking, and evaluation rather than just calling an LLM.
+
+T — Task
+My task was to build an evidence-grounded MVP that could explain a medication, compare two medicines, and explore known relationships without making treatment recommendations. I needed to make every answer traceable to an authoritative source, handle brand/generic resolution, build reusable data artifacts, expose the functionality as an API, and evaluate whether the retriever and generator were behaving reliably. The operational MVP scope was US FDA labels; I designed the architecture so India could later be added through a canonical INN layer, while keeping that future work distinct from delivered functionality.
+
+A — Action
+I designed a staged pipeline. First, I implemented resilient paginated OpenFDA ingestion and logged the dataset version and record counts. I cleaned the label text, preserved important clinical sections, and split 5,000 labels into 138,600 metadata-rich chunks. I generated local embeddings for semantic search and applied product and section filters to reduce cross-product retrieval errors.
+
+In parallel, I applied biomedical NER and transparent rule-based interaction extraction to relevant label sections. I loaded the results into a NetworkX multigraph and retained the evidence snippet and source chunk with every edge. This allowed interaction questions to use structured relationships rather than relying only on free-text similarity.
+
+I then built a FastAPI service with startup-loaded dependencies and typed endpoints for explain, compare, interactions, and health. For generation, I used structured prompts with strict constraints: only use retrieved evidence, say when evidence is absent, do not recommend a drug, and end with a safety reminder. I returned sources alongside answers for auditability and made missing LLM configuration a clear 503 failure instead of a fake response.
+
+Finally, I built two separate evaluators. The retrieval evaluator measured Precision@k and Recall@k on 25 manually labelled cases and compared MiniLM with a biomedical embedding baseline. The faithfulness evaluator reviewed individual generated claims as supported, unsupported, or contradicted. This separated "did we retrieve the evidence?" from "did the model faithfully use it?"
+
+R — Result
+The result is a functioning US medication-information MVP with persisted raw, cleaned, chunked, vector, graph, and evaluation artifacts; 13,826 graph nodes and 76,722 edges; and API endpoints capable of delivering evidence-backed explanations, comparisons, and interaction summaries when an LLM key is configured. On the current 25-case retrieval set, MiniLM reached 0.84 Recall@5, better than the evaluated PubMedBERT baseline's 0.72. The small faithfulness audit returned 60% supported claims, 20% unsupported, and 20% contradicted. Rather than hiding that result, I used it to identify concrete next steps: increase evaluation coverage, improve retrieval/reranking, and validate generated claims before release.
+
+What this STAR story demonstrates: I can scope a safety-sensitive problem honestly, build an end-to-end data/ML system, make design trade-offs, evaluate models with metrics instead of assumptions, expose a usable API, and use imperfect results to drive an evidence-based iteration plan.
+
+12. COMMON FOLLOW-UP QUESTIONS AND STRONG ANSWERS
+--------------------------------------------------
+Q: Why not just give the FDA label directly to an LLM?
+A: A full label is too long and contains irrelevant sections. Chunking and semantic retrieval select the small set of product-specific passages most relevant to the user's question. This reduces context cost, improves focus, and preserves source IDs for auditability.
+
+Q: How do you limit hallucination?
+A: I use retrieval first, constrain prompts to retrieved evidence, tell the model to disclose gaps, set a low generation temperature, return source chunks, and evaluate claim-level faithfulness. These reduce risk but do not guarantee correctness, which is why the product remains educational and not clinical decision support.
+
+Q: Why did the general MiniLM model beat PubMedBERT?
+A: The result is specific to this 25-case, product-filtered benchmark and the query formulation. A specialized model may be better on another corpus or task. The important engineering practice was testing the models on our data rather than assuming the biomedical name would win.
+
+Q: What would you change for production?
+A: I would expand clinical and retrieval evaluations, use hybrid retrieval and reranking, add claim-to-evidence validation, replace local JSON indexing with a scalable vector store, version data/models, protect API access, restrict CORS, add observability, and involve qualified clinical reviewers. I would also address privacy, security, and regulatory requirements before accepting sensitive user data.
+
+Q: Is the India feature complete?
+A: No. I designed and scaffolded the canonical and ingestion layers for it, but the current built artifacts and API behavior are US-only. I would ingest and validate the India catalog first, clearly distinguish catalog facts from generic-level clinical content, add regional disclaimers, and create a separate India evaluation set before presenting it as supported.
+
+END

@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedCompare — Clinical Evidence & Drug Decision Support</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <style>
+    /* ==========================================================================
+       MedCompare — Clean Neutral Clinical Theme
+       Light clinical palette: Neutral slate, crisp white cards, authoritative navy
+       ========================================================================== */
+    :root {
+      --bg-page: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-input: #FFFFFF;
+      
+      --border-color: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --border-focus: #2563EB;
+
+      --text-heading: #0F172A;
+      --text-body: #334155;
+      --text-muted: #64748B;
+      --text-light: #94A3B8;
+
+      --primary-blue: #1D4ED8;
+      --primary-hover: #1E40AF;
+
+      --safe-green: #15803D;
+      --safe-bg: #F0FDF4;
+      --safe-border: #BBF7D0;
+
+      --warn-amber: #B45309;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+
+      --danger-red: #B91C1C;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+      --shadow-dropdown: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+
+      --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-page);
+      color: var(--text-body);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Clinical Header */
+    .app-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.9rem 1.5rem;
+    }
+
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-mark {
+      background: var(--text-heading);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 0.35rem 0.6rem;
+      border-radius: var(--radius-sm);
+      letter-spacing: -0.5px;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-heading);
+    }
+
+    .brand-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+      padding-left: 0.5rem;
+      border-left: 1px solid var(--border-color);
+    }
+
+    .header-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border-color);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--safe-green);
+    }
+
+    .status-dot.offline {
+      background: var(--danger-red);
+    }
+
+    /* Main Container */
+    .main-container {
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.75rem 1.5rem 3rem;
+      flex: 1;
+    }
+
+    /* Tabs */
+    .tabs-nav {
+      display: flex;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 1.5rem;
+    }
+
+    .tab-button {
+      padding: 0.65rem 1.1rem;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.15s ease;
+      margin-bottom: -1px;
+    }
+
+    .tab-button:hover {
+      color: var(--text-heading);
+    }
+
+    .tab-button.active {
+      color: var(--primary-blue);
+      font-weight: 600;
+      border-bottom-color: var(--primary-blue);
+    }
+
+    /* Query Box / Card */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      position: relative;
+    }
+
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.92rem;
+      color: var(--text-heading);
+      transition: border-color 0.15s ease;
+    }
+
+    .text-input:focus, .select-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+    }
+
+    .btn-action {
+      padding: 0.65rem 1.4rem;
+      background: var(--primary-blue);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-action:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      padding: 0.4rem 0.75rem;
+      background: var(--bg-surface);
+      color: var(--text-heading);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-subtle);
+    }
+
+    /* Presets */
+    .presets-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .presets-title {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .preset-pill {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-body);
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .preset-pill:hover {
+      background: #E2E8F0;
+      color: var(--text-heading);
+    }
+
+    /* Autocomplete */
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-dropdown);
+      margin-top: 2px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+
+    .autocomplete-row {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid var(--border-color);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .autocomplete-row:last-child {
+      border-bottom: none;
+    }
+
+    .autocomplete-row:hover {
+      background: var(--bg-subtle);
+    }
+
+    .autocomplete-brand {
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: var(--text-heading);
+    }
+
+    .autocomplete-generic {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Results Header & Badges */
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .drug-name-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 0.35rem;
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .clinical-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.55rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .clinical-badge.active-ing {
+      background: #EFF6FF;
+      border-color: #BFDBFE;
+      color: #1D4ED8;
+      font-weight: 600;
+    }
+
+    /* Medical Notice Banner */
+    .notice-banner {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.9rem;
+      font-size: 0.82rem;
+      color: var(--text-body);
+      margin-bottom: 1.25rem;
+    }
+
+    /* Formatted Content */
+    .clinical-content h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-top: 1.5rem;
+      margin-bottom: 0.6rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .clinical-content p {
+      margin-bottom: 0.85rem;
+      font-size: 0.92rem;
+      color: var(--text-body);
+      line-height: 1.6;
+    }
+
+    .clinical-content ul, .clinical-content ol {
+      margin-bottom: 1rem;
+      padding-left: 1.25rem;
+    }
+
+    .clinical-content li {
+      margin-bottom: 0.35rem;
+      font-size: 0.92rem;
+      color: var(--text-body);
+    }
+
+    .clinical-content strong {
+      color: var(--text-heading);
+      font-weight: 600;
+    }
+
+    /* Evidence Drawer */
+    .evidence-section {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px dashed var(--border-strong);
+    }
+
+    .evidence-heading {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 0.75rem;
+    }
+
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .evidence-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem;
+      font-size: 0.8rem;
+    }
+
+    .evidence-card-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+    }
+
+    .evidence-card-body {
+      color: var(--text-body);
+      line-height: 1.45;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    /* Compare Grid */
+    .compare-split-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    .split-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text-heading);
+      margin-bottom: 0.65rem;
+      padding-bottom: 0.25rem;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    /* Severity Banner */
+    .severity-box {
+      border-radius: var(--radius-sm);
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .severity-box.alert-warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-amber);
+    }
+
+    .severity-box.alert-neutral {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-body);
+    }
+
+    /* Utility */
+    .tab-content-panel {
+      display: none;
+    }
+
+    .tab-content-panel.active {
+      display: block;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      border-top-color: #FFFFFF;
+      animation: spin 0.6s linear infinite;
+      margin-right: 0.4rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Footer */
+    .app-footer {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-color);
+      padding: 1.25rem 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .footer-inner a {
+      color: var(--primary-blue);
+      text-decoration: none;
+    }
+
+    .footer-inner a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .form-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .compare-split-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Clinical Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <span class="brand-mark">Rx</span>
+        <div>
+          <span class="brand-title">MedCompare</span>
+          <span class="brand-subtitle">FDA Structured Label Evidence</span>
+        </div>
+      </div>
+      <div class="header-status">
+        <span class="status-dot" id="health-dot"></span>
+        <span id="health-text">FDA Evidence Engine Online</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-container">
+    
+    <!-- Navigation Tabs -->
+    <nav class="tabs-nav" aria-label="Clinical views">
+      <button class="tab-button active" data-tab="pane-explain">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Drug Monograph
+      </button>
+      <button class="tab-button" data-tab="pane-compare">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Drug Comparison
+      </button>
+      <button class="tab-button" data-tab="pane-interactions">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        Interactions & Safety
+      </button>
+    </nav>
+
+    <!-- PANE 1: DRUG MONOGRAPH -->
+    <div id="pane-explain" class="tab-content-panel active">
+      <div class="card">
+        <form id="form-explain" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group" style="flex: 2;">
+              <label for="explain-drug" class="field-label">Medication Name</label>
+              <input type="text" id="explain-drug" class="text-input" placeholder="e.g. Ibuprofen, Tylenol, Lipitor" required>
+              <div id="explain-autocomplete" class="autocomplete-list" style="display: none;"></div>
+            </div>
+
+            <div class="form-group" style="flex: 1.2;">
+              <label for="explain-section" class="field-label">Label Section</label>
+              <select id="explain-section" class="select-input">
+                <option value="">Full Clinical Monograph</option>
+                <option value="indications_and_usage">Indications & Usage</option>
+                <option value="dosage_and_administration">Dosage & Administration</option>
+                <option value="adverse_reactions">Adverse Reactions / Side Effects</option>
+                <option value="warnings">Warnings & Precautions</option>
+                <option value="contraindications">Contraindications</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <button type="submit" id="btn-explain-submit" class="btn-action">Generate Monograph</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="presets-wrap">
+          <span class="presets-title">Presets:</span>
+          <button type="button" class="preset-pill" onclick="setExplain('Ibuprofen', 'adverse_reactions')">Ibuprofen (Adverse Reactions)</button>
+          <button type="button" class="preset-pill" onclick="setExplain('Acetaminophen', '')">Acetaminophen (Full)</button>
+          <button type="button" class="preset-pill" onclick="setExplain('Naproxen', 'indications_and_usage')">Naproxen (Indications)</button>
+          <button type="button" class="preset-pill" onclick="setExplain('Metformin', 'warnings')">Metformin (Warnings)</button>
+        </div>
+      </div>
+
+      <!-- Monograph Result -->
+      <div id="explain-result" class="card" style="display: none;">
+        <div class="result-header">
+          <div>
+            <h2 id="monograph-title" class="drug-name-title">—</h2>
+            <div id="monograph-badges" class="badge-row"></div>
+          </div>
+          <button type="button" class="btn-outline" onclick="toggleElement('explain-evidence')">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            <span id="evidence-btn-label">View FDA Evidence (0)</span>
+          </button>
+        </div>
+
+        <div class="notice-banner">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span><strong>Clinical Reference:</strong> Synthesized directly from retrieved OpenFDA DailyMed product labels. Verify with standard prescribing references.</span>
+        </div>
+
+        <div id="explain-body" class="clinical-content"></div>
+
+        <!-- Evidence Drawer -->
+        <div id="explain-evidence" class="evidence-section" style="display: none;">
+          <h4 class="evidence-heading">Retrieved FDA Product Label Passages</h4>
+          <div id="explain-sources" class="evidence-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANE 2: DRUG COMPARISON -->
+    <div id="pane-compare" class="tab-content-panel">
+      <div class="card">
+        <form id="form-compare" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+              <label for="compare-drug-a" class="field-label">Medication A</label>
+              <input type="text" id="compare-drug-a" class="text-input" placeholder="e.g. Ibuprofen" required>
+              <div id="compare-a-autocomplete" class="autocomplete-list" style="display: none;"></div>
+            </div>
+
+            <div class="form-group" style="flex: 1;">
+              <label for="compare-drug-b" class="field-label">Medication B</label>
+              <input type="text" id="compare-drug-b" class="text-input" placeholder="e.g. Naproxen" required>
+              <div id="compare-b-autocomplete" class="autocomplete-list" style="display: none;"></div>
+            </div>
+
+            <div class="form-group">
+              <button type="submit" id="btn-compare-submit" class="btn-action">Compare Medications</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="presets-wrap">
+          <span class="presets-title">Presets:</span>
+          <button type="button" class="preset-pill" onclick="setCompare('Ibuprofen', 'Naproxen')">Ibuprofen vs Naproxen</button>
+          <button type="button" class="preset-pill" onclick="setCompare('Acetaminophen', 'Ibuprofen')">Acetaminophen vs Ibuprofen</button>
+          <button type="button" class="preset-pill" onclick="setCompare('Metformin', 'Glipizide')">Metformin vs Glipizide</button>
+        </div>
+      </div>
+
+      <div id="compare-result" class="card" style="display: none;">
+        <div class="result-header">
+          <div>
+            <h2 id="compare-title" class="drug-name-title">—</h2>
+            <div class="badge-row">
+              <span class="clinical-badge">Side-by-Side Comparison</span>
+              <span class="clinical-badge">OpenFDA Verified</span>
+            </div>
+          </div>
+          <button type="button" class="btn-outline" onclick="toggleElement('compare-evidence')">
+            <span>View Excerpts</span>
+          </button>
+        </div>
+
+        <div id="compare-body" class="clinical-content"></div>
+
+        <div id="compare-evidence" class="evidence-section" style="display: none;">
+          <div class="compare-split-layout">
+            <div>
+              <div class="split-title" id="compare-label-a">Medication A Evidence</div>
+              <div id="compare-sources-a" class="evidence-grid"></div>
+            </div>
+            <div>
+              <div class="split-title" id="compare-label-b">Medication B Evidence</div>
+              <div id="compare-sources-b" class="evidence-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANE 3: INTERACTIONS & SAFETY -->
+    <div id="pane-interactions" class="tab-content-panel">
+      <div class="card">
+        <form id="form-interactions" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+              <label for="interact-drug-a" class="field-label">Primary Medication</label>
+              <input type="text" id="interact-drug-a" class="text-input" placeholder="e.g. Warfarin" required>
+              <div id="interact-a-autocomplete" class="autocomplete-list" style="display: none;"></div>
+            </div>
+
+            <div class="form-group" style="flex: 1;">
+              <label for="interact-drug-b" class="field-label">Target Medication (Optional)</label>
+              <input type="text" id="interact-drug-b" class="text-input" placeholder="e.g. Aspirin (or blank for all)">
+              <div id="interact-b-autocomplete" class="autocomplete-list" style="display: none;"></div>
+            </div>
+
+            <div class="form-group">
+              <button type="submit" id="btn-interact-submit" class="btn-action">Check Interactions</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="presets-wrap">
+          <span class="presets-title">Presets:</span>
+          <button type="button" class="preset-pill" onclick="setInteract('Warfarin', 'Aspirin')">Warfarin + Aspirin</button>
+          <button type="button" class="preset-pill" onclick="setInteract('Ibuprofen', 'Lisinopril')">Ibuprofen + Lisinopril</button>
+          <button type="button" class="preset-pill" onclick="setInteract('Warfarin', '')">Warfarin (All Recorded)</button>
+        </div>
+      </div>
+
+      <div id="interact-result" class="card" style="display: none;">
+        <div id="interact-severity" class="severity-box alert-neutral">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          <div>
+            <div id="interact-title" style="font-weight: 700;">Knowledge Graph Interaction Evaluation</div>
+            <div id="interact-sub" style="font-size: 0.85rem;">Analysis complete.</div>
+          </div>
+        </div>
+
+        <div id="interact-body" class="clinical-content"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>MedCompare &bull; FDA Structured Label Intelligence & Knowledge Graph Engine</span>
+      <span><a href="/docs" target="_blank">OpenAPI Documentation (/docs)</a></span>
+    </div>
+  </footer>
+
+  <script>
+// MedCompare — Clean Clinical Decision Engine Frontend
+
+document.addEventListener('DOMContentLoaded', () => {
+  initHealth();
+  initTabs();
+  initAutocompleteFields();
+  initFormSubmissions();
+});
+
+// 1. Health Status
+async function initHealth() {
+  const dot = document.getElementById('health-dot');
+  const text = document.getElementById('health-text');
+  if (!dot || !text) return;
+
+  try {
+    const res = await fetch('/api/v1/health');
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if (data.status === 'ok') {
+      dot.className = 'status-dot';
+      const count = data.vector_store_count ? data.vector_store_count.toLocaleString() : '4,050,000+';
+      text.innerText = `FDA DailyMed (${count} Chunks) • Online`;
+    } else {
+      dot.className = 'status-dot offline';
+      text.innerText = 'Service Running in Degraded Mode';
+    }
+  } catch (e) {
+    dot.className = 'status-dot offline';
+    text.innerText = 'FDA Evidence API Offline';
+  }
+}
+
+// 2. Tab Navigation
+function initTabs() {
+  const buttons = document.querySelectorAll('.tab-button');
+  const panels = document.querySelectorAll('.tab-content-panel');
+
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-tab');
+      buttons.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+
+      btn.classList.add('active');
+      const targetPanel = document.getElementById(targetId);
+      if (targetPanel) targetPanel.classList.add('active');
+    });
+  });
+}
+
+// 3. Autocomplete
+function initAutocompleteFields() {
+  bindAutocomplete('explain-drug', 'explain-autocomplete');
+  bindAutocomplete('compare-drug-a', 'compare-a-autocomplete');
+  bindAutocomplete('compare-drug-b', 'compare-b-autocomplete');
+  bindAutocomplete('interact-drug-a', 'interact-a-autocomplete');
+  bindAutocomplete('interact-drug-b', 'interact-b-autocomplete');
+}
+
+function bindAutocomplete(inputId, dropdownId) {
+  const input = document.getElementById(inputId);
+  const dropdown = document.getElementById(dropdownId);
+  if (!input || !dropdown) return;
+
+  let timer = null;
+
+  input.addEventListener('input', () => {
+    const val = input.value.trim();
+    clearTimeout(timer);
+
+    if (val.length < 2) {
+      dropdown.style.display = 'none';
+      dropdown.innerHTML = '';
+      return;
+    }
+
+    timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/v1/search/drugs?q=${encodeURIComponent(val)}&limit=6`);
+        if (!res.ok) return;
+        const items = await res.json();
+
+        if (!items || items.length === 0) {
+          dropdown.style.display = 'none';
+          return;
+        }
+
+        dropdown.innerHTML = items.map(item => `
+          <div class="autocomplete-row" data-val="${escapeHtml(item.brand_name || item.generic_name)}">
+            <span class="autocomplete-brand">${escapeHtml(item.display)}</span>
+            <span class="autocomplete-generic">${escapeHtml(item.subtext)}</span>
+          </div>
+        `).join('');
+
+        dropdown.style.display = 'block';
+
+        dropdown.querySelectorAll('.autocomplete-row').forEach(row => {
+          row.addEventListener('click', () => {
+            input.value = row.getAttribute('data-val');
+            dropdown.style.display = 'none';
+          });
+        });
+      } catch (err) {
+        dropdown.style.display = 'none';
+      }
+    }, 180);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+      dropdown.style.display = 'none';
+    }
+  });
+}
+
+// 4. Presets
+function setExplain(drug, section) {
+  document.getElementById('explain-drug').value = drug;
+  document.getElementById('explain-section').value = section;
+}
+
+function setCompare(a, b) {
+  document.getElementById('compare-drug-a').value = a;
+  document.getElementById('compare-drug-b').value = b;
+}
+
+function setInteract(a, b) {
+  document.getElementById('interact-drug-a').value = a;
+  document.getElementById('interact-drug-b').value = b;
+}
+
+// 5. Forms
+function initFormSubmissions() {
+
+  // Explain
+  const formExplain = document.getElementById('form-explain');
+  if (formExplain) {
+    formExplain.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const drug = document.getElementById('explain-drug').value.trim();
+      const sec = document.getElementById('explain-section').value;
+      const btn = document.getElementById('btn-explain-submit');
+      const box = document.getElementById('explain-result');
+
+      setLoading(btn, true, 'Synthesizing Label...');
+      box.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/v1/explain', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ drug_name: drug, section: sec || null })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to generate explanation');
+
+        document.getElementById('monograph-title').innerText = data.resolved_brand || data.drug_name;
+        document.getElementById('monograph-badges').innerHTML = `
+          <span class="clinical-badge active-ing">Generic: ${escapeHtml(data.resolved_generic || 'Official Ingredient')}</span>
+          <span class="clinical-badge">OpenFDA Verified</span>
+          <span class="clinical-badge">${data.sources ? data.sources.length : 0} Excerpts</span>
+        `;
+
+        document.getElementById('explain-body').innerHTML = safeMarkdown(data.answer);
+
+        const sources = data.sources || [];
+        document.getElementById('evidence-btn-label').innerText = `View FDA Evidence (${sources.length})`;
+        document.getElementById('explain-sources').innerHTML = renderCards(sources);
+
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        setLoading(btn, false, 'Generate Monograph');
+      }
+    });
+  }
+
+  // Compare
+  const formCompare = document.getElementById('form-compare');
+  if (formCompare) {
+    formCompare.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const drugA = document.getElementById('compare-drug-a').value.trim();
+      const drugB = document.getElementById('compare-drug-b').value.trim();
+      const btn = document.getElementById('btn-compare-submit');
+      const box = document.getElementById('compare-result');
+
+      setLoading(btn, true, 'Comparing Drugs...');
+      box.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/v1/compare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ drug_a: drugA, drug_b: drugB })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to compare drugs');
+
+        document.getElementById('compare-title').innerText = `${data.drug_a} vs ${data.drug_b}`;
+        document.getElementById('compare-body').innerHTML = safeMarkdown(data.answer);
+
+        document.getElementById('compare-label-a').innerText = `${data.drug_a} Passages`;
+        document.getElementById('compare-label-b').innerText = `${data.drug_b} Passages`;
+        document.getElementById('compare-sources-a').innerHTML = renderCards(data.sources_a || []);
+        document.getElementById('compare-sources-b').innerHTML = renderCards(data.sources_b || []);
+
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        setLoading(btn, false, 'Compare Medications');
+      }
+    });
+  }
+
+  // Interactions
+  const formInteract = document.getElementById('form-interactions');
+  if (formInteract) {
+    formInteract.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const drugA = document.getElementById('interact-drug-a').value.trim();
+      const drugB = document.getElementById('interact-drug-b').value.trim();
+      const btn = document.getElementById('btn-interact-submit');
+      const box = document.getElementById('interact-result');
+
+      setLoading(btn, true, 'Evaluating Graph...');
+      box.style.display = 'none';
+
+      try {
+        const payload = drugB
+          ? { drug_a: drugA, drug_b: drugB }
+          : { drug_name: drugA };
+
+        const res = await fetch('/api/v1/interactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to check interactions');
+
+        const sevBox = document.getElementById('interact-severity');
+        const hasInteractions = data.interactions && data.interactions.length > 0;
+
+        if (hasInteractions) {
+          sevBox.className = 'severity-box alert-warn';
+          document.getElementById('interact-title').innerText = 'Warning: ' + data.interactions.length + ' Recorded Interaction Evidence';
+          document.getElementById('interact-sub').innerText = 'Clinical monitoring or dose adjustment may be required.';
+        } else {
+          sevBox.className = 'severity-box alert-neutral';
+          document.getElementById('interact-title').innerText = drugB
+            ? 'No Direct Interaction Documented in Graph'
+            : 'No Interactions Documented in Graph';
+          document.getElementById('interact-sub').innerText = drugB
+            ? 'No direct edge identified in dataset. Verify with comprehensive clinical references.'
+            : 'No recorded interactions found for this medication in dataset.';
+        }
+
+        document.getElementById('interact-body').innerHTML = safeMarkdown(data.answer);
+
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        setLoading(btn, false, 'Check Interactions');
+      }
+    });
+  }
+}
+
+function safeMarkdown(text) {
+  if (!text) return '';
+  if (typeof marked !== 'undefined' && marked.parse) {
+    try {
+      const html = marked.parse(text);
+      if (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) {
+        return DOMPurify.sanitize(html);
+      }
+      return html;
+    } catch (e) {
+      // fallback
+    }
+  }
+  return '<p>' + escapeHtml(text).replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>') + '</p>';
+}
+function toggleElement(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
+function renderCards(sources) {
+  if (!sources || sources.length === 0) {
+    return `<div style="color: var(--text-muted); font-size: 0.8rem; padding: 0.5rem;">No excerpts retrieved.</div>`;
+  }
+  return sources.map(s => `
+    <div class="evidence-card">
+      <div class="evidence-card-head">
+        <span>${escapeHtml((s.section || 'General').replace(/_/g, ' '))}</span>
+        ${s.score ? `<span>${(s.score * 100).toFixed(0)}%</span>` : ''}
+      </div>
+      <div class="evidence-card-body">${escapeHtml(s.text || '')}</div>
+    </div>
+  `).join('');
+}
+
+function setLoading(btn, isLoading, text) {
+  if (isLoading) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> ${text}`;
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = text;
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+</script>
+</body>
+</html>

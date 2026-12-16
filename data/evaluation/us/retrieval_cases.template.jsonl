@@ -1,0 +1,1 @@
+{"case_id":"replace-with-us-case-001","query":"Replace this with a real US-label question.","relevant_chunk_ids":["replace-with-a-real-us-chunk-id"],"filter_metadata":{"brand_name":"Replace with the exact US label brand name"},"notes":"Template only. Replace every field with independently hand-labelled US evidence before running the benchmark."}

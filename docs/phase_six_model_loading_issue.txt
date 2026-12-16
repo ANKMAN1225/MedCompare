@@ -1,0 +1,75 @@
+Phase six model loading issue
+
+The retrieval evaluation compares a general purpose sentence embedding model with a biomedical sentence embedding model
+
+The original biomedical candidate was BioLinkBERT
+
+The evaluation could load and run the general purpose model
+
+The BioLinkBERT model could not load in the installed environment
+
+The reason was a security rule in the transformers library
+
+The BioLinkBERT checkpoint uses an older PyTorch weight file format
+
+Loading that format is blocked when the installed PyTorch version is older than the required secure version
+
+The problem is not caused by the retrieval evaluation code
+
+The problem is the old model weight format and the security policy that protects against unsafe weight loading
+
+The project now uses a PubMedBERT biomedical sentence embedding model as the default biomedical benchmark candidate
+
+This model provides safe safetensors weights and works with SentenceTransformer
+
+The benchmark still compares the same US chunks and the same hand labelled questions for each model
+
+This keeps the comparison fair
+
+The benchmark now records a model failure in the report and continues with any model that loaded successfully
+
+The production vector index remains unchanged until the benchmark results show which model performs better
+
+If the biomedical model performs better the vector index must be rebuilt with that model before it is used for search
+
+Product scoped retrieval evaluation
+
+The first global retrieval evaluation scored chunks from every product against a question about one named product
+
+This allowed medically similar chunks from other product labels to compete with the source label chunk
+
+The evaluation now filters chunks by the exact product brand name before ranking them
+
+This matches the intended application flow where the medicine name is resolved before retrieval
+
+The filtered evaluation is a fairer test of the model ability to find evidence inside the correct product label
+
+The general MiniLM model performed better than the biomedical PubMedBERT model on the first filtered evaluation
+
+The general model found the labelled evidence in the top five results for eight of the ten original questions
+
+The biomedical model found the labelled evidence in the top five results for six of the ten original questions
+
+The current production embedding model remains the general MiniLM model
+
+The evaluation set is being expanded from ten questions to twenty four questions across seven US products
+
+The expanded set includes indications dosage interactions adverse reactions contraindications and safety warnings
+
+The result is still a small evaluation and should be expanded further before making a permanent model choice
+
+Persistent evaluation cache
+
+The benchmark now stores a corpus embedding matrix for each model
+
+The cache key uses the model name and the complete US chunk content
+
+The first run after a model or chunk change creates the matrix
+
+Later runs reuse the matrix and embed only the evaluation questions
+
+This avoids repeatedly embedding the full US corpus
+
+The model files are also stored in a persistent local Hugging Face cache
+
+After the models are downloaded the project can run with offline model loading

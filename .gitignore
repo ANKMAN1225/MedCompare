@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.cache/
+.pytest_cache/
+
+# Data outputs (large raw files)
+data/raw/
+data/processed/
+data/evaluation/us/cache/
+data/evaluation/us/results/
+*.jsonl
+
+# Versioned evaluation fixtures are small, hand-labelled project inputs.
+!data/evaluation/
+!data/evaluation/us/
+!data/evaluation/us/*.template.jsonl
+
+# IDE / OS
+.idea/
+.vscode/
+.cursor/
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# CDCI package (download separately from NRCeS)
+data/cdci_source/
